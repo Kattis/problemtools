@@ -62,7 +62,7 @@ docker run --rm -v "$(pwd)/../..:/problemtools" -v "$(pwd)/artifacts/deb:/artifa
         cd problemtools ;
         make builddeb ;
         cp ../*.deb /artifacts"
-sudo chown -R $USER:$USER artifacts/
+sudo chown -R "$(id -u):$(id -g)" artifacts/
 
 
 echo "Testing deb"

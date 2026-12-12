@@ -14,6 +14,8 @@
 #include <set>
 using namespace std;
 
+typedef signed char schar; // plain char is unsigned on arm64
+
 // Implemented by you!
 void run();
 
@@ -57,8 +59,8 @@ namespace IO {
 	template<class T>
 	vector<T> SpacedInts(long long count, T lo, T hi);
 	vector<double> SpacedFloats(long long count, double lo, double hi);
-	void Char(char expected);
-	char Char();
+	void Char(schar expected);
+	schar Char();
 	string Line();
 	void Endl() { Char('\n'); }
 	void Space() { Char(' '); }
@@ -185,40 +187,40 @@ string Arg(const string& name, const string& _default) {
 }
 
 static int _lineno = 1, _consumed_lineno = -1, _hit_char_error = 0;
-char _peek1();
+schar _peek1();
 void die_line(const string& msg) {
 	if (!_hit_char_error && _peek1() == -1) die(msg);
 	else if (_consumed_lineno == -1) die(msg + " (before reading any input)");
 	else die(msg + " on line " + to_string(_consumed_lineno));
 }
 
-static char _buffer = -2; // -2 = none, -1 = eof, other = that char
-char _peek1() {
+static schar _buffer = -2; // -2 = none, -1 = eof, other = that char
+schar _peek1() {
 	if (_buffer != -2) return _buffer;
 	int val = getchar_unlocked();
 	static_assert(EOF == -1, "");
-	static_assert(CHAR_MIN == -128, "");
-	if (val == -2 || val < CHAR_MIN || val >= CHAR_MAX) {
+	static_assert(SCHAR_MIN == -128, "");
+	if (val == -2 || val < SCHAR_MIN || val >= SCHAR_MAX) {
 		_hit_char_error = 1;
 		die_line("Unable to process byte " + to_string(val));
 	}
-	_buffer = (char)val;
+	_buffer = (schar)val;
 	return _buffer;
 }
-void _use_peek(char ch) {
+void _use_peek(schar ch) {
 	_buffer = -2;
 	if (ch == '\n') _lineno++;
 	else _consumed_lineno = _lineno;
 }
-char _read1() {
-	char ret = _peek1();
+schar _read1() {
+	schar ret = _peek1();
 	_use_peek(ret);
 	return ret;
 }
 string _token() {
 	string ret;
 	for (;;) {
-		char ch = _peek1();
+		schar ch = _peek1();
 		if (ch == ' ' || ch == '\n' || ch == -1) {
 			break;
 		}
@@ -227,7 +229,7 @@ string _token() {
 	}
 	return ret;
 }
-string _describe(char ch) {
+string _describe(schar ch) {
 	assert(ch != -2);
 	if (ch == -1) return "EOF";
 	if (ch == ' ') return "SPACE";
@@ -235,7 +237,7 @@ string _describe(char ch) {
 	if (ch == '\n') return "NEWLINE";
 	if (ch == '\t') return "TAB";
 	if (ch == '\'') return "\"'\"";
-	return string("'") + ch + "'";
+	return string("'") + (char)ch + "'";
 }
 
 IntType IO::Int(long long lo, long long hi) {
@@ -311,14 +313,14 @@ double IO::Float(double lo, double hi, bool strict) {
 	return res;
 }
 
-char IO::Char() {
-	char ret = _read1();
+schar IO::Char() {
+	schar ret = _read1();
 	if (ret == -1) die_line("Expected character, saw EOF");
 	return ret;
 }
 
-void IO::Char(char expected) {
-	char ret = _peek1();
+void IO::Char(schar expected) {
+	schar ret = _peek1();
 	if (ret != expected) die_line("Expected " + _describe(expected) + ", saw " + _describe(ret));
 	_use_peek(ret);
 }
@@ -326,7 +328,7 @@ void IO::Char(char expected) {
 string IO::Line() {
 	string ret;
 	for (;;) {
-		char ch = IO::Char();
+		schar ch = IO::Char();
 		if (ch == '\n') break;
 		ret += ch;
 	}

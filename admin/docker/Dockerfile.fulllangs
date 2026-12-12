@@ -32,9 +32,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         swi-prolog
 
 # pypy2 is no longer packaged for Ubuntu, so download tarball (and check a sha256)
-RUN curl -LO https://downloads.python.org/pypy/pypy2.7-v7.3.16-linux64.tar.bz2 \
-    && echo '04b2fceb712d6f811274825b8a471ee392d3d1b53afc83eb3f42439ce00d8e07  pypy2.7-v7.3.16-linux64.tar.bz2' | sha256sum --check \
-    && tar -xf pypy2.7-v7.3.16-linux64.tar.bz2 \
-    && mv pypy2.7-v7.3.16-linux64 /opt/pypy \
+# The tarball is arch-specific; an x86-64 pypy will not run in an arm64 image.
+RUN set -e; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) PYPY=pypy2.7-v7.3.16-linux64; SHA=04b2fceb712d6f811274825b8a471ee392d3d1b53afc83eb3f42439ce00d8e07 ;; \
+      arm64) PYPY=pypy2.7-v7.3.16-aarch64; SHA=be44e65dd8c00d2388b2580dbe2af6a5179f951a8f4979efc74360f92f3c7e96 ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -LO https://downloads.python.org/pypy/$PYPY.tar.bz2 \
+    && echo "$SHA  $PYPY.tar.bz2" | sha256sum --check \
+    && tar -xf $PYPY.tar.bz2 \
+    && mv $PYPY /opt/pypy \
     && ln -s /opt/pypy/bin/pypy /usr/bin/pypy \
-    && rm pypy2.7-v7.3.16-linux64.tar.bz2
+    && rm $PYPY.tar.bz2
