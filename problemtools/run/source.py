@@ -94,10 +94,11 @@ class SourceCode(Program):
 
         # Set up work-space
         build_dir = work_dir / name
-        if build_dir.exists():
-            build_dir = Path(tempfile.mkdtemp(prefix=f'{name}-', dir=work_dir))
-        else:
+        try:
             build_dir.mkdir(parents=True)
+        except FileExistsError:
+            # Another submission with the same name may be compiling concurrently.
+            build_dir = Path(tempfile.mkdtemp(prefix=f'{name}-', dir=work_dir))
 
         try:
             self._all_files().materialize(build_dir)
