@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import collections
+import math
 from collections.abc import Callable
+from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 
 from ..context import Context
@@ -77,6 +79,10 @@ def check_testdata(
         input_validation,
         diag,
     )
+
+    if output_validators.uses_default(format_version, metadata):
+        for testcase in included_testcases:
+            _check_answer_precision(testcase, diag)
 
     _check_answers(testdata, context, metadata, output_validator, work_dir, diag)
 
@@ -378,6 +384,41 @@ def _check_testcase(
         diag.warning(
             f'Answer file ({anssize:.1f} MiB) is within 50% of output limit ({outputlim} MiB), you might want to increase output limit'
         )
+
+
+def _check_answer_precision(testcase: TestCase, diag: Diagnostics) -> None:
+    """Warn once per answer when even the nearest double misses the absolute tolerance."""
+    flags = testcase.output_validator_flags
+    if 'float_relative_tolerance' in flags or 'float_tolerance' in flags:
+        return
+    try:
+        tolerance = Decimal(flags[flags.index('float_absolute_tolerance') + 1])
+    except (ValueError, IndexError, InvalidOperation):
+        return  # Invalid flags are diagnosed by the validator.
+    if not tolerance.is_finite() or tolerance < 0:
+        return
+
+    with testcase.ansfile.open('rb') as answer, localcontext() as context:
+        for line_number, line in enumerate(answer, 1):
+            for token in line.split():
+                if b'_' in token:
+                    continue  # Python accepts digit separators, the default validator does not.
+                try:
+                    nearest = float(token)
+                    if not math.isfinite(nearest):
+                        continue
+                    exact = Decimal(token.decode('ascii'))
+                except (ValueError, InvalidOperation):
+                    continue
+                # Preserve all digits of the decimal answer and the exact binary64
+                # value (which can have up to 1074 fractional decimal places).
+                context.prec = len(token) + 1074
+                if abs(exact - Decimal.from_float(nearest)) > tolerance:
+                    diag.warning(
+                        f'{testcase}, answer line {line_number}: the nearest double to {exact} '
+                        f'is outside the absolute tolerance {tolerance}. Consider a relative tolerance.'
+                    )
+                    return
 
 
 def _check_answers(
